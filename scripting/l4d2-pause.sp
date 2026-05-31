@@ -25,31 +25,32 @@ public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max
 public void OnPluginStart() {
     cvarPausable = FindConVar("sv_pausable");
 
+    AddCommandListener(Cmd_Unpause, "unpause");
     RegAdminCmd("sm_pause", Cmd_Pause, ADMFLAG_RCON, "Pause the game.");
 }
 
-public void OnMapEnd() {
-    ExitPauseState();
-}
-
 public void OnServerEnterHibernation() {
-    ExitPauseState();
-}
-
-void ExitPauseState() {
-    LogMessage("Unpausing server");
-    cvarPausable.BoolValue = true;
-    ServerCommand("unpause");
-    cvarPausable.BoolValue = false;
     isPaused = false;
 }
 
-void EnterPauseState() {
-    LogMessage("Pausing server");
+public void OnMapEnd() {
+    isPaused = false;
+}
+
+void ExitPauseState(int client) {
+    LogMessage("Unpausing server");
+    isPaused = false;
     cvarPausable.BoolValue = true;
-    ServerCommand("setpause");
+    FakeClientCommand(client, "unpause");
     cvarPausable.BoolValue = false;
+}
+
+void EnterPauseState(int client) {
+    LogMessage("Pausing server");
     isPaused = true;
+    cvarPausable.BoolValue = true;
+    FakeClientCommand(client, "setpause");
+    cvarPausable.BoolValue = false;
 }
 
 public Action Cmd_Pause(int client, int args) {
@@ -57,9 +58,16 @@ public Action Cmd_Pause(int client, int args) {
         return Plugin_Continue;
     }
     if (!isPaused) {
-        EnterPauseState();
+        EnterPauseState(client);
     } else {
-        ExitPauseState();
+        ExitPauseState(client);
     }
     return Plugin_Handled;
+}
+
+public Action Cmd_Unpause(int client, const char[] command, int argc) {
+    if (isPaused) {
+        return Plugin_Handled;
+    }
+    return Plugin_Continue;
 }
